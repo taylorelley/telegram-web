@@ -2,6 +2,136 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+# Project Overview
+
+**Telegram Web A** (`telegram-t`) is a modern Telegram web client built with **Teact** (a custom React-like framework), **TypeScript**, and **SCSS modules**. It communicates with the Telegram API via **GramJS** running inside a **Web Worker**. The app supports multi-tab operation, multi-account sessions, and ships as both a web app and a desktop app via **Tauri**.
+
+- **Engine**: Node ^22.6 or ^24, npm ^10.8 or ^11
+- **Language**: TypeScript 5.9 (strict mode, ESNext target)
+- **Bundler**: Webpack 5 with Babel
+- **JSX**: Custom `@teact` runtime (not React)
+- **Styling**: SCSS modules + PostCSS + Autoprefixer
+- **Linting**: ESLint 9 (flat config) + Stylelint 16
+- **Desktop**: Tauri 2 (Rust + webview)
+- **License**: GPL-3.0-or-later
+
+# Codebase Structure
+
+```
+src/
+  index.tsx              # App entry point
+  config.ts              # Runtime configuration, feature flags, constants
+  limits.ts              # App limits (message sizes, upload limits, etc.)
+  @types/                # Global TypeScript augmentations (global.d.ts)
+  api/                   # API layer
+    types/               #   Plain Api* type definitions (17 files)
+    gramjs/              #   GramJS wrapper
+      methods/           #     API method implementations (25 files)
+      apiBuilders/       #     GramJS -> Api* converters (buildApi*)
+      gramjsBuilders/    #     Api* -> GramJS converters (buildInput*)
+      updates/           #     Update handlers (mtpUpdateHandler.ts)
+      worker/            #     Web Worker entry (worker.ts, connector.ts)
+      helpers/           #     API helpers (localDb.ts, misc.ts)
+  components/            # UI components
+    App.tsx              #   Root component
+    auth/                #   Authentication flow
+    left/                #   Left sidebar (chat list, search, settings)
+    middle/              #   Center column (messages, composer)
+    right/               #   Right sidebar (profile, media, search)
+    main/                #   Main app frame, lock screen
+    common/              #   Shared components (Avatar, Audio, etc.)
+    ui/                  #   Reusable primitives (Button, Checkbox, Modal, etc.)
+    modals/              #   Modal dialogs (37+ types)
+    calls/               #   Phone/video call UI
+    mediaViewer/         #   Media lightbox
+    story/               #   Stories/status
+    payment/             #   Payment and checkout
+    test/                #   Debug/test components
+  global/                # Global state management
+    index.ts             #   Typed exports (getGlobal, setGlobal, getActions, withGlobal)
+    init.ts              #   State initialization
+    initialState.ts      #   Default state values
+    cache.ts             #   IndexedDB persistence
+    types/               #   State type definitions (globalState.ts, tabState.ts, actions.ts)
+    actions/             #   Action handlers
+      api/               #     Async actions calling the API (19 files)
+      apiUpdaters/       #     Handlers for incoming API updates (11 files)
+      ui/                #     Sync-only UI actions
+    selectors/           #   Pure state readers (20 files)
+    reducers/            #   State mutation functions (24 files)
+    helpers/             #   Helper functions (20 files)
+    shared/              #   Cross-tab shared state (Web Worker)
+  hooks/                 # Custom hooks (94 files)
+  lib/                   # Libraries
+    teact/               #   Custom React-like framework (core engine)
+    gramjs/              #   Telegram MTProto client (GramJS)
+    fasterdom/           #   DOM batching utilities
+    rlottie/             #   Lottie animation worker
+    mediaWorker/         #   Media processing worker
+    offscreen-canvas/    #   Offscreen canvas worker
+    fasttextweb/         #   Text processing worker
+    lovely-chart/        #   Chart rendering
+    secret-sauce/        #   Cryptography helpers
+  util/                  # Utility functions (125+ files)
+    animations/          #   Scroll/element animation
+    browser/             #   Browser detection, multitab, deeplinks
+    data/                #   Data structures
+    dates/               #   Date/time formatting
+    element/             #   DOM element helpers
+    emoji/               #   Emoji handling
+    localization/        #   Translation system
+    media/               #   Media processing
+    objects/             #   Object manipulation
+    payments/            #   Payment helpers
+  bundles/               # Code-split entry points (auth, main, calls, extra, stars)
+  assets/                # Static assets (fonts, icons, localization, images, stickers)
+  styles/                # Global SCSS (_variables, _mixins, _common, themes.json)
+  serviceWorker/         # Service Worker (caching, push notifications, downloads)
+  types/                 # Additional type definitions (icons, language, tauri, webapp)
+```
+
+# Development Workflow
+
+## Environment Setup
+
+1. Copy `.env.example` to `.env` and fill in `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`.
+2. `npm install`
+
+## Common Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start dev server (port 1234) |
+| `npm run build:production` | Production build to `dist/` |
+| `npm run build:staging` | Staging build |
+| `npm run check` | Run all checks: `tsc && stylelint && eslint` |
+| `npm run check:fix` | Auto-fix stylelint + eslint issues |
+| `npm run gramjs:tl` | Regenerate GramJS TypeScript types from `api.tl` |
+| `npm run lang:ts` | Regenerate language key TypeScript types |
+| `npm run icons:build` | Rebuild icon font from SVGs in `src/assets/font-icons/` |
+| `npm run test` | Run Jest tests |
+| `npm run test:playwright` | Run Playwright E2E tests |
+| `npm run tauri:dev` | Start Tauri desktop dev mode |
+| `npm run tauri:build` | Build Tauri desktop app |
+
+## Type Checking & Linting
+
+- **TypeScript**: Strict mode. Path alias `@teact` maps to `src/lib/teact/teact.ts`.
+- **ESLint**: Flat config (`eslint.config.js`). Max line length 120. Enforces `no-null`, `no-console`, `eqeqeq`. Uses `simple-import-sort` for import ordering.
+- **Stylelint**: SCSS rules (`.stylelintrc.json`). Enforces clean property order, whole-pixel values, high-performance animations.
+
+## Import Ordering (enforced by ESLint)
+
+Imports must be sorted into these groups, in order:
+
+1. Side-effect imports (`import './foo'`)
+2. External libraries (`react`, `idb-keyval`, etc.)
+3. Type imports (`import type { ... } from ...`)
+4. Config, utils, helpers, global, lib (`../config`, `../util/`, `../global/`, `../lib/`)
+5. Hooks (`../hooks/`)
+6. Components (`../components/`)
+7. Styles and assets (`./Component.module.scss`, images)
+
 # Instructions
 
 You are an expert in TypeScript, JavaScript, HTML, SCSS and Teact with deep experience in our project's simplified React-like API. You are working on a modern web app for Telegram.
@@ -37,28 +167,28 @@ You are an expert in TypeScript, JavaScript, HTML, SCSS and Teact with deep expe
   - Do not use `null`. There's linter rule to enforce it.
   - **IMPORTANT: Avoid conditional spread operators** - TypeScript doesn't check if spread fields match the target type.
     ```typescript
-    // ❌ BAD - No type checking
+    // BAD - No type checking
     { ...condition && { field: value } }
 
-    // ✅ GOOD - Full type checking
+    // GOOD - Full type checking
     { field: condition ? value : undefined }
     ```
   - **IMPORTANT: Use string templates for inline styles** - Always use template literals for style prop. Teact does not support object:
     ```typescript
-    // ✅ CORRECT
+    // CORRECT
     style={`transform: translateX(${value}%)`}
 
-    // ❌ WRONG
+    // WRONG
     style={{ transform: `translateX(${value}%)` }}
     style={{ '--custom-prop': value } as React.CSSProperties}
     ```
   - **IMPORTANT: Font weights in CSS** - Always use existing CSS variables for font-weight. Never use numeric values or custom values.
     ```scss
-    // ✅ CORRECT
+    // CORRECT
     font-weight: var(--font-weight-medium);
     font-weight: var(--font-weight-bold);
 
-    // ❌ WRONG
+    // WRONG
     font-weight: 600;
     font-weight: bold;
     ```
@@ -79,6 +209,42 @@ You are an expert in TypeScript, JavaScript, HTML, SCSS and Teact with deep expe
 
 - **Lint errors you can't fix manually:**
   Suggest running `eslint --fix <filename>`.
+
+# Architecture
+
+## Teact (Custom React)
+
+Teact is a lightweight React-like UI library in `src/lib/teact/`. Key differences from React:
+
+- **JSX runtime**: Uses `@teact` import source (configured in `tsconfig.json`), not `react`.
+- **Inline styles**: Must be template strings, not objects. Teact does not support style objects.
+- **No null**: The codebase forbids `null` via linter. Use `undefined` instead.
+- **Signals**: First-class `useSignal` / `useContextSignal` support for reactive values without re-renders.
+- **Hooks** exported from `src/lib/teact/teact`: `useState`, `useEffect`, `useLayoutEffect`, `useMemo`, `useCallback`, `useRef`, `useSignal`, `useContextSignal`, `useUnmountCleanup`, `memo`, `createContext`.
+
+## Worker Architecture
+
+GramJS (the Telegram MTProto client) runs entirely inside a **Web Worker** (`src/api/gramjs/worker/worker.ts`). UI code never imports GramJS directly; instead it calls `callApi('methodName', params)` which serializes the request to the worker via `connector.ts`.
+
+Additional workers:
+- **Shared state worker** (`src/global/shared/sharedState.worker.ts`) — syncs global state across browser tabs.
+- **Media worker** (`src/lib/mediaWorker/`) — image/video processing.
+- **Rlottie worker** (`src/lib/rlottie/`) — Lottie animation rendering.
+- **Offscreen canvas worker** (`src/lib/offscreen-canvas/`) — canvas operations.
+- **FastText worker** (`src/lib/fasttextweb/`) — text/language detection.
+
+## Code Splitting
+
+The app uses async bundles in `src/bundles/`:
+- `auth.ts` — Authentication flow components
+- `main.ts` — Main app (Main, LockScreen)
+- `calls.ts` — Phone/video call components
+- `extra.ts` — Extra features
+- `stars.ts` — Stars/payments features
+
+## Service Worker
+
+`src/serviceWorker/` handles asset caching, push notifications, file downloads, and web share target.
 
 # Telegram Web API Guide
 
@@ -106,7 +272,7 @@ to regenerate `api.d.ts`.
 * If `result` is `undefined`, return `undefined` to signal an error.
 * Convert any returned GramJS classes into plain `Api*` objects.
 
-Convesion from and to Api* objects is done by `apiBuilders` (function name starts with `buildApi*`) and `gramjsBuilders` (function name `buildInput*`).
+Conversion from and to Api* objects is done by `apiBuilders` (function name starts with `buildApi*`) and `gramjsBuilders` (function name `buildInput*`).
 
 ## 3. Using the API
 
@@ -271,11 +437,12 @@ Global State is our single, app-wide store, similar to Redux or Zustand. All its
 * **`selectors/`**: Pure functions that read data (e.g. `selectors/users.ts`).
 * **`reducers/`**: Functions that update global state.
 * **`types/`**: All TypeScript types live in `src/global/types`.
+* **`helpers/`**: Helper functions for common state operations (20 files).
 * **`cache.ts`**: Manages saving a slimmed-down copy of global to IndexedDB.
 
 ### 2. Actions
 
-1. **Preffered** way to update global. When inside action, use `setGlobal`, or simple `return` if sync.
+1. **Preferred** way to update global. When inside action, use `setGlobal`, or simple `return` if sync.
 2. **Sync actions** return type should be `ActionReturnType`.
 3. **Async actions** return type should be `Promise<void>`.
 4. If you add or remove an action, update `actions.ts` accordingly.
@@ -391,7 +558,7 @@ lang('MarkdownKey', undefined, { withNodes: true, withMarkdown: true });
 
 **5. API & Options**
 
-* **Basic**: `lang(key, vars?, options?) → string`
+* **Basic**: `lang(key, vars?, options?) -> string`
 
 * **Advanced** (`withNodes`): returns `TeactNode[]` so you can inject JSX.
 
@@ -411,10 +578,10 @@ lang('MarkdownKey', undefined, { withNodes: true, withMarkdown: true });
 
 **6. Handy Extensions**
 
-* `lang.region(code)` → country name
-* `lang.conjunction(['a','b','c'])` → "a, b, and c"
-* `lang.disjunction(['x','y'])` → "x or y"
-* `lang.number(1234)` → locale-formatted number
+* `lang.region(code)` -> country name
+* `lang.conjunction(['a','b','c'])` -> "a, b, and c"
+* `lang.disjunction(['x','y'])` -> "x or y"
+* `lang.number(1234)` -> locale-formatted number
 * Flags: `lang.isRtl`, `lang.code`, `lang.rawCode`
 
 **7. Beyond React**
